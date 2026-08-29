@@ -1,0 +1,229 @@
+php artisan make:model [nombre del archivo] -mcr
+php artisan make:model Budgetcontroler.php -mcr
+
+app/http/contrllers/Budgetcontroller.php
+    public function index()
+    {
+        return view('dashboard');
+    }
+
+route/web.php
+Route::get('/dashboard',[BudgetController::class, 'index'])->middleware(['auth','verified'])->name('dashboard');
+
+------
+php artisan make:component BudgetForm esto creara un archivo en 
+resources/views/bugget-form.blade.php
+
+luego creamos un archivo create en la ruta resources/views/budgets/create.blade.php
+
+ahora entramos al route/web.php y ponemos Route::get('/dashboard/budgets/create',[BudgetController::class, 'create'])->middleware(['auth','verified'])->name('budgets.create');
+
+ahora abrimos el archivo app/http/controllers/Budgetscontrollers.php y en el metodo ponemos
+   public function create()
+    {
+        return view('budgets.create');
+    }
+entramos a dashboard y en el boton ponemos href="route('budgets.create')"
+-------
+para ordenar un poco el codigo de la siguete codigo 
+Route::get('/dashboard',[BudgetController::class, 'index'])->middleware(['auth','verified'])->name('dashboard');
+Route::get('/dashboard/budgets/create',[BudgetController::class, 'create'])->middleware(['auth','verified'])->name('budgets.create');
+pones de la siguiente forma
+Route::middleware(['auth','verified'])->prefix('dashboard')->group(function(){
+    Route::get('/',[BudgetController::class, 'index'])->name('dashboard');
+    Route::get('/budgets/create',[BudgetController::class, 'create'])->name('budgets.create');
+});
+esto ara lo mismo peor simplificando mas el codigo mas ordenado 
+
+ahora creamos otro metodo pero dentro middleare y el post de budgets.store
+Route::middleware(['auth','verified'])->prefix('dashboard')->group(function(){
+    Route::get('/',[BudgetController::class, 'index'])->name('dashboard');
+    Route::get('/budgets/create',[BudgetController::class, 'create'])->name('budgets.create');
+    Route::post('/budgets',[BudgetController::class, 'store'])->name('budgets.store');
+
+});
+
+abrimos el resources/views/budgets/create.blande
+y ponemos el method="POST" y el action="{{route('budgets.store')}}" 
+
+-----
+ahora creamos dos archivos 
+php artisan make:enum BudgetType
+php artisan make:request BudgetRequest
+
+/routes/web.php
+Route::post('/budgets',[BudgetController::class, 'store'])->name('budgets.store');
+
+app/http/controllers/Budgetcontroller
+    public function store(BudgetRequest $request){
+        $user=$request->validated();
+        dd($user);
+    }
+
+
+app/http/requests/BudgetRequest.php
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'amount' => ['required', 'decimal:0,2', 'min:0.01'],
+            'type'=>['required',new Enum(BudgetType::class)]
+        ];
+    }
+}
+
+app/BudgetType.php
+<?php
+
+namespace App;
+
+enum BudgetType:string{
+    case General="general";
+    case Goal="goal";
+}
+app\Models\Budget.php
+#[Fillable(['name','amount','type','user_id'])]
+----------------
+app\Models\User.php
+    public function budgets(){
+        return $this->hasMany(Budget::class);
+    }
+
+app\Models\Budget.php
+    public function user(){
+        return $this->belongsTo(User::class);
+    }
+}
+app\Http\Controllers\BudgetController.php
+    public function store(BudgetRequest $request){
+        $user=$request->validated();
+        $budgets=Auth::user()->budgets()->create($user);
+        return redirect()->route('dashboard');
+    }
+-----
+mostrar datos en dashborad
+C:\Users\aquil\Desktop\cashtracker\app\Http\Controllers\BudgetController.php
+    public function index()
+    {
+        $budgets=Auth::user()->budgets()->get();
+        return view('dashboard',['budgets'=>$budgets]);
+    }
+
+un forech
+C:\Users\aquil\Desktop\cashtracker\resources\views\dashboard.blade.php
+ @foreach ($budgets as $budget)
+                            <tr class="flex items-center justify-between">
+                                <td class="pt-10 pb-5 px-10 relative">
+                                    <p class=" absolute top-0 left-0 inline-block px-3 py-1 rounded-br-2xl text-sm font-medium w-40
+                                    {{$budget->isGeneral()?'bg-purple-950':'bg-amber-400'}}
+                                    ">{{$budget->isGeneral()?'General':'Proyecto'}}</p>
+                                    <a 
+                                        class="text-2xl font-bold text-gray-500 block"
+                                        href=""
+                                    >{{$budget->name}}</a>
+                                    <p class="text-lg text-gray-500">
+                                        ${{ $budget->amount }}
+                                    </p>
+                                </td>
+                                <td class="py-6 px-10 flex justify-end gap-3">
+
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        </div>
+    @else
+        <p class="text-center text-xl mt-10 ">No Hay Presupuestos.
+            <a href="{{ route('budgets.create') }}" class="text-amber-500">Comienza creando uno</a>
+        </p>
+    @endif
+
+C:\Users\aquil\Desktop\cashtracker\app\Models\Budget.php
+   protected $casts=[
+        'type'=>BudgetType::class
+    ];
+    public function user(){
+        return $this->belongsTo(User::class);
+    }
+    public function isGeneral():bool{
+        return $this->type===BudgetType::General;
+    }
+    public function isGoal():bool{
+        return $this->type===BudgetType::Goal;
+    }
+C:\Users\aquil\Desktop\cashtracker\resources\views\dashboard.blade.php
+<td class="pt-10 pb-5 px-10 relative">
+ <p class=" absolute top-0 left-0 inline-block px-3 py-1 rounded-br-2xl text-sm font-medium w-40{{$budget->isGeneral()?'bg-purple-950':'bg-amber-400'}}">{{$budget->isGeneral()?'General':'Proyecto'}}</p>
+ <a class="text-2xl font-bold text-gray-500 block"href="">{{$budget->name}}</a>
+ <p class="text-lg text-gray-500">${{ $budget->amount }}</p>
+</td>
+
+
+PS C:\Users\aquil\Desktop\cashtracker> php artisan make:component BudgetDropdowm 
+   INFO  Component [C:\Users\aquil\Desktop\cashtracker\app\View\Components\BudgetDropdowm.php] created successfully.  
+   INFO  View [C:\Users\aquil\Desktop\cashtracker\resources\views\components\budget-dropdowm.blade.php] created successfully.  
+PS C:\Users\aquil\Desktop\cashtracker> 
+----
+Mostrar
+el usuarion le da editar 
+web.php['budgets.edit']->BudgetController[edit(variable budget)]->edit.blade.php[x-budget-form(variable budget)]->budget-form.blade.php[value="{{ old(campo,variable)}}"]
+
+actualizar
+edit.blade.php[method="POST" action="{{ route('budgets.update',$budget) }}"]->BudgetController[update]->BudgetController[index]->dashboard
+
+denegar a otros usarios modificar lo que no es suyo
+make:policy -> BudgetPolicy[update]->BudgetCotroller[#[Authorize('update','budget')]]
+
+eliminar presupuesto
+make:component[CondirmDeleted(ConfirmDelete,confirm-delete.blade)]->CinfirmDelete[contructor]->dashborad[x-confirm-delete(:action="route('budgets.destroy',$budget))]->x-confirm-delete[method=POST action={{$action}}]->web.php[Route::delete('/budgets/{budget}',[BudgetController::class,'destroy'])->name('budgets.destroy');]->BudgetComtrol[destoy]
+evitar que el otro usuario elimine prosupuesto al otro usuario
+BudgetPolicy[delete]->BudgetController[#[Authorize('delete','budget')]/destroy]
+
+-------------------
+intalacion de inertia 
+https://app.notion.com/p/Instalaci-n-Inertia-y-React-34db480647c08050ae97f513954f7180
+web.php
+    Route::get('/budgets/{budgets}',[BudgetController::class, 'show'])->name('budgets.show');
+dashboard.php
+href="{{ route('budgets.show') }}"
+BudgetContoller.php
+show()
+video 131
+----------------
+BudgetController[show]
+layout/inertia.blade.php[x-inertia(app/head)]
+app/http/middleware/HandleInertiaRequests.php[protected $rootView = 'layouts.inertia';]
+resources\views\layouts\inertia.blade.php[@viteReactRefresh/ @vite(['resources/css/app.css','resources/js/inertia.tsx'])]
+
+budgetcontroller.php
+        return Inertia::render('Budgets/Show',[
+            'budget'=>$budget
+        ]);
+show.tsx
+export default function Show(budget) {
+  console.log(budget)
+------
+budget.ts
+type BudgetType='general'|'goal'
+export type Budget={
+    id:number
+    name:string
+    amount:string
+    type: BudgetType
+    created_at: string
+}
+
+
+Show.tsx
+type Props={
+  budget:Budget
+}
+export default function Show({budget}:Props) {
+---
+show.tsx
+import {Head} from '@inertiajs/react'
+https://gist.github.com/codigoconjuan/336f50676ce62013a8cf1e4a9e841273
+
